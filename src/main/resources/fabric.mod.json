@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "journal_atlas_included",
+  "version": "${version}",
+  "name": "Journal Included: Atlas",
+  "description": "Official Atlas addon for Journal Included: records coordinates & compass direction on memories, filters by dimension/zone, and captures top-down surface maps directly onto journal pages.",
+  "authors": [
+    "DustGalaxy"
+  ],
+  "contact": {
+    "homepage": "https://github.com/DustGalaxy/JournalIncluded",
+    "sources": "https://github.com/DustGalaxy/JournalIncluded"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "journal_included_addon": [
+      "com.journalatlas.JournalAtlasAddon"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "${mc_dep}",
+    "java": ">=${java_version}",
+    "fabric-api": "*",
+    "journal_included": ">=1.1.0"
+  }
+}
