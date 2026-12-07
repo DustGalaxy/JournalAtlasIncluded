@@ -9,6 +9,7 @@ import com.melttape.api.MeltTapeAddon;
 import com.melttape.api.MeltTapeAddonRegistrar;
 import com.melttape.api.StickerPackDescriptor;
 import com.melttape.api.StickerPackDescriptor.StickerEntry;
+import com.melttape.client.compat.McCompat;
 import com.melttape.core.scrapbook.AlbumSessionController;
 import com.melttape.core.scrapbook.CanvasWidget;
 import com.melttape.core.storage.ScrapbookEntryMetadata;
@@ -51,7 +52,7 @@ public final class JournalAtlasAddon implements MeltTapeAddon {
 				extraFields.put("atlas:y", Integer.toString(mc.player.getBlockY()));
 				extraFields.put("atlas:z", Integer.toString(mc.player.getBlockZ()));
 				extraFields.put("atlas:facing", AtlasCoords.cardinalFromYaw(mc.player.getYRot()));
-				extraFields.put("atlas:dim", mc.level.dimension().identifier().toString());
+				extraFields.put("atlas:dim", McCompat.dimensionId(mc));
 			}
 		});
 
@@ -120,7 +121,7 @@ public final class JournalAtlasAddon implements MeltTapeAddon {
 					}
 					Minecraft mc = Minecraft.getInstance();
 					if (mc != null && mc.player != null && mc.level != null) {
-						String curDim = mc.level.dimension().identifier().toString();
+						String curDim = McCompat.dimensionId(mc);
 						if (dim.isEmpty() || curDim.equalsIgnoreCase(dim)) {
 							String dist = AtlasCoords.formatRelativeDistance(
 									mc.player.getBlockX(), mc.player.getBlockZ(), xi, zi);
@@ -176,8 +177,8 @@ public final class JournalAtlasAddon implements MeltTapeAddon {
 			public void execute(AlbumSessionController controller, int pageIndex, double pageX, double pageY) {
 				Minecraft mc = Minecraft.getInstance();
 				if (mc != null) {
-					mc.setScreenAndShow(new AtlasCartographerScreen(
-							mc.gui.screen(), controller, pageIndex, pageX, pageY, false));
+					McCompat.setScreen(mc, new AtlasCartographerScreen(
+							McCompat.currentScreen(mc), controller, pageIndex, pageX, pageY, false));
 				}
 			}
 		});
@@ -212,8 +213,8 @@ public final class JournalAtlasAddon implements MeltTapeAddon {
 			public void execute(AlbumSessionController controller, int pageIndex, double pageX, double pageY) {
 				Minecraft mc = Minecraft.getInstance();
 				if (mc != null) {
-					mc.setScreenAndShow(new AtlasCartographerScreen(
-							mc.gui.screen(), controller, pageIndex, pageX, pageY, true));
+					McCompat.setScreen(mc, new AtlasCartographerScreen(
+							McCompat.currentScreen(mc), controller, pageIndex, pageX, pageY, true));
 				}
 			}
 		});

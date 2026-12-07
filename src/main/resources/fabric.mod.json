@@ -8,10 +8,12 @@
     "DustGalaxy"
   ],
   "contact": {
-    "homepage": "https://github.com/DustGalaxy/JournalIncluded",
-    "sources": "https://github.com/DustGalaxy/JournalIncluded"
+    "homepage": "https://github.com/DustGalaxy/JournalAtlasIncluded",
+    "sources": "https://github.com/DustGalaxy/JournalAtlasIncluded",
+    "issues": "https://github.com/DustGalaxy/JournalAtlasIncluded/issues"
   },
   "license": "MIT",
+  "icon": "assets/journal_atlas_included/icon.png",
   "environment": "client",
   "entrypoints": {
     "journal_included_addon": [

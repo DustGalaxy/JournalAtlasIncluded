@@ -80,7 +80,11 @@ public final class AtlasSurfaceScanner {
 		int clampedRadius = (radiusBlocks == 128 || radiusBlocks == 256) ? radiusBlocks : 64;
 		int blocksPerCell = Math.max(1, (clampedRadius * 2) / AtlasMapRenderer.GRID_SIZE);
 		boolean hasCeiling = level.dimensionType().hasCeiling();
+		//? if >=1.21.11 {
 		String dimId = level.dimension().identifier().toString();
+		//? } else {
+		/*String dimId = level.dimension().location().toString();*/
+		//? }
 
 		List<WorldPoi> rawPois = new ArrayList<>();
 		SurfaceGrid grid = sampleGrid(level, centerX, centerY, centerZ, hasCeiling, blocksPerCell, rawPois);
@@ -233,7 +237,13 @@ public final class AtlasSurfaceScanner {
 		boolean[] water = new boolean[n * n];
 		int[] waterDepth = new int[n * n];
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+		//? if >=1.21.2 {
 		int minY = level.getMinY();
+		int maxY = level.getMaxY();
+		//? } else {
+		/*int minY = level.getMinBuildHeight();
+		int maxY = level.getMaxBuildHeight();*/
+		//? }
 
 		for (int gz = 0; gz < n; gz++) {
 			int wz = centerZ - halfBlocks + gz * blocksPerCell;
@@ -246,7 +256,7 @@ public final class AtlasSurfaceScanner {
 				}
 				int topY;
 				if (hasCeiling) {
-					topY = findCeilingDimensionSurface(level, pos, wx, wz, Math.min(level.getMaxY() - 2, playerY + 12), minY);
+					topY = findCeilingDimensionSurface(level, pos, wx, wz, Math.min(maxY - 2, playerY + 12), minY);
 				} else {
 					topY = level.getHeight(Heightmap.Types.WORLD_SURFACE, wx, wz) - 1;
 				}
@@ -258,7 +268,7 @@ public final class AtlasSurfaceScanner {
 				BlockState state = level.getBlockState(pos);
 				if (state.is(Blocks.NETHER_PORTAL)) {
 					rawPois.add(new WorldPoi(gx, gz, PoiKind.NETHER_PORTAL, 0xA855F7, "Portal"));
-				} else if (!hasCeiling && topY + 1 < level.getMaxY()) {
+				} else if (!hasCeiling && topY + 1 < maxY) {
 					pos.set(wx, topY + 1, wz);
 					if (level.getBlockState(pos).is(Blocks.NETHER_PORTAL)) {
 						rawPois.add(new WorldPoi(gx, gz, PoiKind.NETHER_PORTAL, 0xA855F7, "Portal"));

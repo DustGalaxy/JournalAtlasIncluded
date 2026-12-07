@@ -14,6 +14,7 @@ import com.journalatlas.core.AtlasMapRenderer;
 import com.journalatlas.core.AtlasMapStyle;
 import com.melttape.client.compat.McCompat;
 import com.melttape.client.compat.McCompat.GuiDraw;
+import com.melttape.client.compat.McCompat.TexId;
 import com.melttape.client.ui.slate.SlateTheme;
 import com.melttape.core.scrapbook.AlbumSessionController;
 import com.melttape.core.scrapbook.CanvasWidget;
@@ -33,15 +34,21 @@ import java.util.Optional;
 import java.util.Set;
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+//? if >=26.1 {
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+//? } else if >=1.21.9 {
+/*import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;*/
+//? } else {
+/*import net.minecraft.client.gui.GuiGraphics;*/
+//? }
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -52,8 +59,8 @@ import org.slf4j.LoggerFactory;
  */
 public final class AtlasCartographerScreen extends Screen {
 	private static final Logger LOGGER = LoggerFactory.getLogger("journal_atlas_included");
-	private static final Identifier PREVIEW_TEX_ID =
-			Identifier.fromNamespaceAndPath("journal_atlas_included", "cartographer_preview");
+	private static final TexId PREVIEW_TEX_ID =
+			McCompat.texId("journal_atlas_included", "cartographer_preview");
 
 	public enum TableMode {
 		AREA_MAP,
@@ -163,7 +170,7 @@ public final class AtlasCartographerScreen extends Screen {
 		}
 		Minecraft mc = Minecraft.getInstance();
 		if (mc != null && mc.level != null && mc.player != null) {
-			String dim = AtlasCoords.formatDimensionName(mc.level.dimension().identifier().toString());
+			String dim = AtlasCoords.formatDimensionName(McCompat.dimensionId(mc));
 			return dim + " (" + mc.player.getBlockX() + ", " + mc.player.getBlockZ() + ")";
 		}
 		return "Atlas Map";
@@ -218,7 +225,7 @@ public final class AtlasCartographerScreen extends Screen {
 			if (this.mode == TableMode.EXPEDITION) {
 				Optional<StoryCollection> story = this.controller.activeStory();
 				Set<String> ids = story.map(s -> (Set<String>) new LinkedHashSet<>(s.entryIds)).orElse(Set.of());
-				String curDim = mc.level != null ? mc.level.dimension().identifier().toString() : "";
+				String curDim = McCompat.dimensionId(mc);
 				this.expeditionStops = AtlasExpeditionRenderer.collectStops(this.controller.allEntries(), ids, curDim);
 				String dimLabel = curDim.isEmpty() ? "" : AtlasCoords.formatDimensionName(curDim);
 				this.currentPreviewPng = AtlasExpeditionRenderer.renderPng(
@@ -263,27 +270,39 @@ public final class AtlasCartographerScreen extends Screen {
 
 			NativeImage nativeImg = NativeImage.read(new ByteArrayInputStream(this.currentPreviewPng));
 			releasePreviewTexture();
-			this.previewTexture = new DynamicTexture(() -> "journal_atlas_preview", nativeImg);
-			mc.getTextureManager().register(PREVIEW_TEX_ID, this.previewTexture);
+			this.previewTexture = McCompat.createDynamicTexture("journal_atlas_preview", nativeImg);
+			McCompat.registerTexture(mc.getTextureManager(), PREVIEW_TEX_ID, this.previewTexture);
 		} catch (IOException ex) {
 			LOGGER.error("Failed to build Atlas Cartographer preview", ex);
 		}
 	}
 
+	//? if >=26.1 {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-		GuiDraw draw = new GuiDraw(graphics);
+		renderModal(new GuiDraw(graphics), mouseX, mouseY);
+		super.extractRenderState(graphics, mouseX, mouseY, delta);
+	}
+	//? } else {
+	/*@Override
+	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		renderModal(new GuiDraw(graphics), mouseX, mouseY);
+		super.render(graphics, mouseX, mouseY, delta);
+	}*/
+	//? }
+
+	private void renderModal(GuiDraw draw, int mouseX, int mouseY) {
 		this.clickTargets.clear();
-		graphics.fill(0, 0, this.width, this.height, 0x99080B12);
+		draw.fill(0, 0, this.width, this.height, 0x99080B12);
 
 		// Modal frame
-		graphics.fill(this.modalX, this.modalY, this.modalX + this.modalW, this.modalY + this.modalH, SlateTheme.PANEL_BG);
-		graphics.outline(this.modalX, this.modalY, this.modalW, this.modalH, SlateTheme.BORDER_SUBTLE);
+		draw.fill(this.modalX, this.modalY, this.modalX + this.modalW, this.modalY + this.modalH, SlateTheme.PANEL_BG);
+		draw.outline(this.modalX, this.modalY, this.modalW, this.modalH, SlateTheme.BORDER_SUBTLE);
 
 		// Header
 		int headerH = 26;
-		graphics.fill(this.modalX, this.modalY, this.modalX + this.modalW, this.modalY + headerH, SlateTheme.HEADER_BG);
-		graphics.fill(this.modalX, this.modalY + headerH - 1, this.modalX + this.modalW, this.modalY + headerH, SlateTheme.BORDER_SUBTLE);
+		draw.fill(this.modalX, this.modalY, this.modalX + this.modalW, this.modalY + headerH, SlateTheme.HEADER_BG);
+		draw.fill(this.modalX, this.modalY + headerH - 1, this.modalX + this.modalW, this.modalY + headerH, SlateTheme.BORDER_SUBTLE);
 		SlateTheme.drawText(
 				draw,
 				this.font,
@@ -294,7 +313,7 @@ public final class AtlasCartographerScreen extends Screen {
 
 		int closeX = this.modalX + this.modalW - 22;
 		int closeY = this.modalY + 5;
-		drawChip(graphics, draw, closeX, closeY, 16, 16, "X", false, true, mouseX, mouseY, this::onClose);
+		drawChip(draw, closeX, closeY, 16, 16, "X", false, true, mouseX, mouseY, this::onClose);
 
 		int leftX = this.modalX + 12;
 		int leftW = Math.max(210, this.modalW - 268);
@@ -303,15 +322,15 @@ public final class AtlasCartographerScreen extends Screen {
 		// Mode tabs
 		int tabGap = 4;
 		int tabW = (leftW - tabGap * 2) / 3;
-		drawChip(graphics, draw, leftX, y, tabW, 18,
+		drawChip(draw, leftX, y, tabW, 18,
 				Component.translatable("journal_atlas.mode.area").getString(),
 				this.mode == TableMode.AREA_MAP, true, mouseX, mouseY,
 				() -> switchMode(TableMode.AREA_MAP));
-		drawChip(graphics, draw, leftX + tabW + tabGap, y, tabW, 18,
+		drawChip(draw, leftX + tabW + tabGap, y, tabW, 18,
 				Component.translatable("journal_atlas.mode.expedition").getString(),
 				this.mode == TableMode.EXPEDITION, true, mouseX, mouseY,
 				() -> switchMode(TableMode.EXPEDITION));
-		drawChip(graphics, draw, leftX + (tabW + tabGap) * 2, y, tabW, 18,
+		drawChip(draw, leftX + (tabW + tabGap) * 2, y, tabW, 18,
 				Component.translatable("journal_atlas.mode.diff").getString(),
 				this.mode == TableMode.BEFORE_AFTER, this.targetBeforeImage != null, mouseX, mouseY,
 				() -> switchMode(TableMode.BEFORE_AFTER));
@@ -324,7 +343,7 @@ public final class AtlasCartographerScreen extends Screen {
 			int[] scales = {64, 128, 256};
 			for (int i = 0; i < scales.length; i++) {
 				int r = scales[i];
-				drawChip(graphics, draw, leftX + i * (sw + 4), y, sw, 17, r + "m",
+				drawChip(draw, leftX + i * (sw + 4), y, sw, 17, r + "m",
 						this.radiusBlocks == r, true, mouseX, mouseY, () -> {
 							this.radiusBlocks = r;
 							rescanWorld();
@@ -333,45 +352,45 @@ public final class AtlasCartographerScreen extends Screen {
 			}
 			y += 24;
 
-			y = drawStyleRow(graphics, draw, leftX, y, leftW, mouseX, mouseY);
+			y = drawStyleRow(draw, leftX, y, leftW, mouseX, mouseY);
 
 			SlateTheme.drawText(draw, this.font, Component.translatable("journal_atlas.label.layers"), leftX, y, SlateTheme.TEXT_MUTED);
 			y += 11;
 			int tw = (leftW - 4) / 2;
-			drawChip(graphics, draw, leftX, y, tw, 16,
+			drawChip(draw, leftX, y, tw, 16,
 					toggleLabel("journal_atlas.layer.pins", this.showMemoryPins),
 					this.showMemoryPins, true, mouseX, mouseY, () -> {
 						this.showMemoryPins = !this.showMemoryPins;
 						rebuildPreviewTexture();
 					});
-			drawChip(graphics, draw, leftX + tw + 4, y, tw, 16,
+			drawChip(draw, leftX + tw + 4, y, tw, 16,
 					toggleLabel("journal_atlas.layer.trail", this.showTrail),
 					this.showTrail, true, mouseX, mouseY, () -> {
 						this.showTrail = !this.showTrail;
 						rebuildPreviewTexture();
 					});
 			y += 19;
-			drawChip(graphics, draw, leftX, y, tw, 16,
+			drawChip(draw, leftX, y, tw, 16,
 					toggleLabel("journal_atlas.layer.pois", this.showWorldPois),
 					this.showWorldPois, true, mouseX, mouseY, () -> {
 						this.showWorldPois = !this.showWorldPois;
 						rebuildPreviewTexture();
 					});
-			drawChip(graphics, draw, leftX + tw + 4, y, tw, 16,
+			drawChip(draw, leftX + tw + 4, y, tw, 16,
 					toggleLabel("journal_atlas.layer.grid", this.showChunkGrid),
 					this.showChunkGrid, true, mouseX, mouseY, () -> {
 						this.showChunkGrid = !this.showChunkGrid;
 						rebuildPreviewTexture();
 					});
 			y += 19;
-			drawChip(graphics, draw, leftX, y, leftW, 16,
+			drawChip(draw, leftX, y, leftW, 16,
 					toggleLabel("journal_atlas.layer.player", this.showPlayer),
 					this.showPlayer, true, mouseX, mouseY, () -> {
 						this.showPlayer = !this.showPlayer;
 						rebuildPreviewTexture();
 					});
 		} else if (this.mode == TableMode.EXPEDITION) {
-			y = drawStyleRow(graphics, draw, leftX, y, leftW, mouseX, mouseY);
+			y = drawStyleRow(draw, leftX, y, leftW, mouseX, mouseY);
 			long dist = Math.round(AtlasExpeditionRenderer.totalDistanceBlocks(this.expeditionStops));
 			String info = Component.translatable(
 					"journal_atlas.expedition.summary",
@@ -382,13 +401,13 @@ public final class AtlasCartographerScreen extends Screen {
 			SlateTheme.drawText(draw, this.font, Component.translatable("journal_atlas.label.diff_mode"), leftX, y, SlateTheme.TEXT_MUTED);
 			y += 11;
 			int dw = (leftW - 4) / 2;
-			drawChip(graphics, draw, leftX, y, dw, 18,
+			drawChip(draw, leftX, y, dw, 18,
 					Component.translatable("journal_atlas.diff.split").getString(),
 					this.diffMode == DiffMode.SPLIT_BEFORE_AFTER, true, mouseX, mouseY, () -> {
 						this.diffMode = DiffMode.SPLIT_BEFORE_AFTER;
 						rebuildPreviewTexture();
 					});
-			drawChip(graphics, draw, leftX + dw + 4, y, dw, 18,
+			drawChip(draw, leftX + dw + 4, y, dw, 18,
 					Component.translatable("journal_atlas.diff.highlight").getString(),
 					this.diffMode == DiffMode.HIGHLIGHT_CHANGES, true, mouseX, mouseY, () -> {
 						this.diffMode = DiffMode.HIGHLIGHT_CHANGES;
@@ -414,17 +433,17 @@ public final class AtlasCartographerScreen extends Screen {
 		int boxBorder = (this.titleBox != null && this.titleBox.isFocused())
 				? SlateTheme.ACCENT_CYAN
 				: SlateTheme.BORDER_SUBTLE;
-		graphics.fill(leftX, boxY, leftX + leftW, boxY + 18, SlateTheme.INPUT_BG);
-		graphics.outline(leftX, boxY, leftW, 18, boxBorder);
+		draw.fill(leftX, boxY, leftX + leftW, boxY + 18, SlateTheme.INPUT_BG);
+		draw.outline(leftX, boxY, leftW, 18, boxBorder);
 
 		// Bottom action buttons
 		int btnY = this.modalY + this.modalH - 34;
 		int cancelW = 74;
 		int pasteW = leftW - cancelW - 6;
-		drawChip(graphics, draw, leftX, btnY, pasteW, 22,
+		drawChip(draw, leftX, btnY, pasteW, 22,
 				Component.translatable("journal_atlas.action.paste").getString(),
 				true, this.currentPreviewPng != null, mouseX, mouseY, this::pasteAndClose);
-		drawChip(graphics, draw, leftX + pasteW + 6, btnY, cancelW, 22,
+		drawChip(draw, leftX + pasteW + 6, btnY, cancelW, 22,
 				Component.translatable("journal_atlas.action.cancel").getString(),
 				false, true, mouseX, mouseY, this::onClose);
 
@@ -432,10 +451,10 @@ public final class AtlasCartographerScreen extends Screen {
 		int prevSize = 220;
 		int prevX = this.modalX + this.modalW - prevSize - 14;
 		int prevY = this.modalY + headerH + 10;
-		graphics.fill(prevX - 2, prevY - 2, prevX + prevSize + 2, prevY + prevSize + 2, SlateTheme.SURFACE_BG);
-		graphics.outline(prevX - 2, prevY - 2, prevSize + 4, prevSize + 4, SlateTheme.BORDER_SUBTLE);
+		draw.fill(prevX - 2, prevY - 2, prevX + prevSize + 2, prevY + prevSize + 2, SlateTheme.SURFACE_BG);
+		draw.outline(prevX - 2, prevY - 2, prevSize + 4, prevSize + 4, SlateTheme.BORDER_SUBTLE);
 		if (this.previewTexture != null) {
-			graphics.blit(RenderPipelines.GUI_TEXTURED, PREVIEW_TEX_ID, prevX, prevY, 0.0f, 0.0f, prevSize, prevSize, prevSize, prevSize);
+			draw.blit(PREVIEW_TEX_ID, prevX, prevY, prevSize, prevSize);
 		}
 
 		// Clickable pins list below preview
@@ -448,19 +467,17 @@ public final class AtlasCartographerScreen extends Screen {
 				listY,
 				SlateTheme.TEXT_MUTED);
 		listY += 11;
-		renderClickablePins(graphics, draw, prevX, listY, prevSize, mouseX, mouseY);
-
-		super.extractRenderState(graphics, mouseX, mouseY, delta);
+		renderClickablePins(draw, prevX, listY, prevSize, mouseX, mouseY);
 	}
 
-	private int drawStyleRow(GuiGraphicsExtractor graphics, GuiDraw draw, int leftX, int y, int leftW, int mouseX, int mouseY) {
+	private int drawStyleRow(GuiDraw draw, int leftX, int y, int leftW, int mouseX, int mouseY) {
 		SlateTheme.drawText(draw, this.font, Component.translatable("journal_atlas.label.style"), leftX, y, SlateTheme.TEXT_MUTED);
 		y += 11;
 		AtlasMapStyle[] styles = AtlasMapStyle.values();
 		int stW = (leftW - 8) / 3;
 		for (int i = 0; i < styles.length; i++) {
 			AtlasMapStyle st = styles[i];
-			drawChip(graphics, draw, leftX + i * (stW + 4), y, stW, 17,
+			drawChip(draw, leftX + i * (stW + 4), y, stW, 17,
 					Component.translatable(st.translationKey()).getString(),
 					this.style == st, true, mouseX, mouseY, () -> {
 						this.style = st;
@@ -471,7 +488,6 @@ public final class AtlasCartographerScreen extends Screen {
 	}
 
 	private void renderClickablePins(
-			GuiGraphicsExtractor graphics,
 			GuiDraw draw,
 			int x,
 			int startY,
@@ -484,14 +500,14 @@ public final class AtlasCartographerScreen extends Screen {
 			for (int i = 0; i < this.expeditionStops.size() && shown < 4; i++) {
 				ExpeditionStop stop = this.expeditionStops.get(i);
 				String label = (i + 1) + ". " + (stop.label().isBlank() ? stop.x() + "," + stop.z() : stop.label());
-				drawPinRow(graphics, draw, x, startY + shown * (rowH + 2), width, rowH, label, stop.entryId(), mouseX, mouseY);
+				drawPinRow(draw, x, startY + shown * (rowH + 2), width, rowH, label, stop.entryId(), mouseX, mouseY);
 				shown++;
 			}
 		} else {
 			for (int i = 0; i < this.activePins.size() && shown < 4; i++) {
 				MemoryPin pin = this.activePins.get(i);
 				String label = (i + 1) + ". " + (pin.label().isBlank() ? pin.kind().name() : pin.label());
-				drawPinRow(graphics, draw, x, startY + shown * (rowH + 2), width, rowH, label, pin.entryId(), mouseX, mouseY);
+				drawPinRow(draw, x, startY + shown * (rowH + 2), width, rowH, label, pin.entryId(), mouseX, mouseY);
 				shown++;
 			}
 		}
@@ -507,7 +523,6 @@ public final class AtlasCartographerScreen extends Screen {
 	}
 
 	private void drawPinRow(
-			GuiGraphicsExtractor graphics,
 			GuiDraw draw,
 			int x,
 			int y,
@@ -519,7 +534,7 @@ public final class AtlasCartographerScreen extends Screen {
 			int mouseY) {
 		boolean canJump = entryId != null && !entryId.isBlank();
 		String clipped = SlateTheme.ellipsize(this.font, text, w - 10);
-		drawChip(graphics, draw, x, y, w, h, clipped, false, canJump, mouseX, mouseY, () -> {
+		drawChip(draw, x, y, w, h, clipped, false, canJump, mouseX, mouseY, () -> {
 			if (canJump) {
 				this.controller.selectEntry(entryId);
 				onClose();
@@ -528,7 +543,6 @@ public final class AtlasCartographerScreen extends Screen {
 	}
 
 	private void drawChip(
-			GuiGraphicsExtractor graphics,
 			GuiDraw draw,
 			int x,
 			int y,
@@ -548,8 +562,8 @@ public final class AtlasCartographerScreen extends Screen {
 				: (active || hovered ? SlateTheme.ACCENT_CYAN : SlateTheme.BORDER_SUBTLE);
 		int fg = !enabled ? SlateTheme.TEXT_DISABLED : SlateTheme.TEXT_PRIMARY;
 
-		graphics.fill(x, y, x + w, y + h, bg);
-		graphics.outline(x, y, w, h, border);
+		draw.fill(x, y, x + w, y + h, bg);
+		draw.outline(x, y, w, h, border);
 		String clipped = SlateTheme.ellipsize(this.font, label, Math.max(8, w - 6));
 		SlateTheme.drawCenteredText(draw, this.font, clipped, x + w / 2, y + (h - 8) / 2, fg);
 		if (enabled && action != null) {
@@ -596,15 +610,11 @@ public final class AtlasCartographerScreen extends Screen {
 		onClose();
 	}
 
+	//? if >=1.21.9 {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-			for (ClickTarget target : this.clickTargets) {
-				if (target.contains(event.x(), event.y())) {
-					target.action().run();
-					return true;
-				}
-			}
+		if (handleMouseClicked(event.x(), event.y(), event.button())) {
+			return true;
 		}
 		return super.mouseClicked(event, doubleClick);
 	}
@@ -617,12 +627,42 @@ public final class AtlasCartographerScreen extends Screen {
 		}
 		return super.keyPressed(event);
 	}
+	//? } else {
+	/*@Override
+	public boolean mouseClicked(double mx, double my, int button) {
+		if (handleMouseClicked(mx, my, button)) {
+			return true;
+		}
+		return super.mouseClicked(mx, my, button);
+	}
+
+	@Override
+	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+		if (keyCode == InputConstants.KEY_ESCAPE) {
+			onClose();
+			return true;
+		}
+		return super.keyPressed(keyCode, scanCode, modifiers);
+	}*/
+	//? }
+
+	private boolean handleMouseClicked(double mx, double my, int button) {
+		if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+			for (ClickTarget target : this.clickTargets) {
+				if (target.contains(mx, my)) {
+					target.action().run();
+					return true;
+				}
+			}
+		}
+		return false;
+	}
 
 	@Override
 	public void onClose() {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc != null) {
-			mc.setScreenAndShow(this.parent);
+			McCompat.setScreen(mc, this.parent);
 		}
 	}
 
@@ -636,7 +676,7 @@ public final class AtlasCartographerScreen extends Screen {
 		if (this.previewTexture != null) {
 			Minecraft mc = Minecraft.getInstance();
 			if (mc != null && mc.getTextureManager() != null) {
-				mc.getTextureManager().release(PREVIEW_TEX_ID);
+				McCompat.releaseTexture(mc.getTextureManager(), PREVIEW_TEX_ID);
 			}
 			this.previewTexture.close();
 			this.previewTexture = null;

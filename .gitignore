@@ -1,5 +1,7 @@
 .gradle/
 build/
+versions/*/build/
+libs/
 run/
 *.iml
 .idea/

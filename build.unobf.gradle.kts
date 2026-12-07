@@ -1,5 +1,5 @@
 plugins {
-    id("net.fabricmc.fabric-loom") version "1.19.7"
+    id("net.fabricmc.fabric-loom")
     id("maven-publish")
 }
 
@@ -22,12 +22,16 @@ repositories {
     mavenCentral()
 }
 
+val ciLibDir = rootProject.file("libs/$mcVersion")
+val localLibDir = rootProject.projectDir.parentFile.resolve("MeltTape/versions/$mcVersion/build/libs")
+val journalLibDir = if (ciLibDir.isDirectory && ciLibDir.listFiles()?.isNotEmpty() == true) ciLibDir else localLibDir
+
 dependencies {
     minecraft("com.mojang:minecraft:$mcVersion")
     implementation("net.fabricmc:fabric-loader:$loaderVersion")
     implementation("net.fabricmc.fabric-api:fabric-api:$fabricVersion")
-    implementation(fileTree("../MeltTape/versions/26.3/build/libs") {
-        include("journal_included-*+26.3.jar")
+    implementation(fileTree(journalLibDir) {
+        include("journal_included-*+$mcVersion.jar")
         exclude("*-sources.jar")
     })
 
@@ -61,12 +65,12 @@ java {
     targetCompatibility = JavaVersion.toVersion(javaVersion)
 }
 
-tasks.test {
+tasks.named<Test>("test") {
     useJUnitPlatform()
 }
 
-tasks.jar {
-    from("LICENSE") {
+tasks.named<Jar>("jar") {
+    from(rootProject.file("LICENSE")) {
         rename { "${it}_$archivesBaseName" }
     }
 }
@@ -75,19 +79,26 @@ val exportModJar = tasks.register("exportModJar") {
     onlyIf { System.getenv("CI") == null && rootProject.projectDir.parentFile?.name == "mine-mods" }
     mustRunAfter("jar")
     doLast {
-        val jarFile = tasks.jar.get().archiveFile.get().asFile
+        val jarFile = tasks.named<org.gradle.api.tasks.bundling.AbstractArchiveTask>("jar").get().archiveFile.get().asFile
         if (!jarFile.exists()) {
             return@doLast
         }
-        val distDir = rootProject.projectDir.parentFile.resolve("dist").resolve(mcVersion)
-        distDir.mkdirs()
-        distDir.listFiles { f -> f.isFile && f.name.startsWith("$archivesBaseName-") && f.name.endsWith(".jar") }
-            ?.forEach { old -> if (old.name != jarFile.name) old.delete() }
-        try {
-            jarFile.copyTo(distDir.resolve(jarFile.name), overwrite = true)
-            logger.lifecycle("Exported ${jarFile.name} -> ${distDir.absolutePath}")
-        } catch (ex: java.io.IOException) {
-            logger.warn("Could not export ${jarFile.name} to ${distDir.absolutePath}: ${ex.message}")
+        val workspaceRoot = rootProject.projectDir.parentFile
+        val targets = mutableListOf(workspaceRoot.resolve("dist").resolve(mcVersion))
+        val meltTapeVersionDir = workspaceRoot.resolve("MeltTape").resolve("versions").resolve(mcVersion)
+        if (meltTapeVersionDir.isDirectory) {
+            targets.add(meltTapeVersionDir.resolve("run").resolve("mods"))
+        }
+        for (targetDir in targets) {
+            targetDir.mkdirs()
+            targetDir.listFiles { f -> f.isFile && f.name.startsWith("$archivesBaseName-") && f.name.endsWith(".jar") }
+                ?.forEach { old -> if (old.name != jarFile.name) old.delete() }
+            try {
+                jarFile.copyTo(targetDir.resolve(jarFile.name), overwrite = true)
+                logger.lifecycle("Exported ${jarFile.name} -> ${targetDir.absolutePath}")
+            } catch (ex: java.io.IOException) {
+                logger.warn("Could not export ${jarFile.name} to ${targetDir.absolutePath} (is runClient open?): ${ex.message}")
+            }
         }
     }
 }
