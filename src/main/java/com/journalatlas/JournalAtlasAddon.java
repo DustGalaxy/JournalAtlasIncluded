@@ -1,10 +1,14 @@
 package com.journalatlas;
 
+import com.journalatlas.client.AtlasCartographerScreen;
 import com.journalatlas.client.AtlasSurfaceScanner;
 import com.journalatlas.core.AtlasCoords;
+import com.journalatlas.core.AtlasCoords.DimensionStamp;
 import com.melttape.api.CardBackSectionProvider;
 import com.melttape.api.MeltTapeAddon;
 import com.melttape.api.MeltTapeAddonRegistrar;
+import com.melttape.api.StickerPackDescriptor;
+import com.melttape.api.StickerPackDescriptor.StickerEntry;
 import com.melttape.core.scrapbook.AlbumSessionController;
 import com.melttape.core.scrapbook.CanvasWidget;
 import com.melttape.core.storage.ScrapbookEntryMetadata;
@@ -77,6 +81,21 @@ public final class JournalAtlasAddon implements MeltTapeAddon {
 				String radius = widget != null && widget.properties != null
 						? widget.properties.getOrDefault("atlas:radius", "")
 						: "";
+				String pins = widget != null && widget.properties != null
+						? widget.properties.getOrDefault("atlas:pins", "")
+						: "";
+				String pois = widget != null && widget.properties != null
+						? widget.properties.getOrDefault("atlas:pois", "")
+						: "";
+				String dim = propOrExtra(widget, entry, "atlas:dim");
+				if (dim.isEmpty() && entry != null) {
+					dim = entry.dimension != null ? entry.dimension : "";
+				}
+				Integer yi = parseIntOrNull(y);
+				if (!dim.isEmpty() || yi != null) {
+					DimensionStamp stamp = AtlasCoords.formatDimensionStamp(dim, yi);
+					rows.add(new SectionRow("Stamp", stamp.text(), stamp.accentColor()));
+				}
 				if (!x.isEmpty() && !y.isEmpty() && !z.isEmpty()) {
 					rows.add(new SectionRow("XYZ", x + ", " + y + ", " + z, 0xFFF59E0B));
 				}
@@ -85,6 +104,29 @@ public final class JournalAtlasAddon implements MeltTapeAddon {
 				}
 				if (!radius.isEmpty()) {
 					rows.add(new SectionRow("Area", radius + "m"));
+				}
+				if (!pins.isEmpty()) {
+					rows.add(new SectionRow("Memories", pins, 0xFF38BDF8));
+				}
+				if (!pois.isEmpty()) {
+					rows.add(new SectionRow("POIs", pois, 0xFFA855F7));
+				}
+				Integer xi = parseIntOrNull(x);
+				Integer zi = parseIntOrNull(z);
+				if (xi != null && zi != null) {
+					String portal = AtlasCoords.formatPortalEquivalent(dim, xi, zi);
+					if (!portal.isEmpty()) {
+						rows.add(new SectionRow("Portal", portal));
+					}
+					Minecraft mc = Minecraft.getInstance();
+					if (mc != null && mc.player != null && mc.level != null) {
+						String curDim = mc.level.dimension().identifier().toString();
+						if (dim.isEmpty() || curDim.equalsIgnoreCase(dim)) {
+							String dist = AtlasCoords.formatRelativeDistance(
+									mc.player.getBlockX(), mc.player.getBlockZ(), xi, zi);
+							rows.add(new SectionRow("Dist", dist, 0xFF34D399));
+						}
+					}
 				}
 				return rows;
 			}
@@ -111,12 +153,12 @@ public final class JournalAtlasAddon implements MeltTapeAddon {
 		registrar.registerPageContextAction(new com.melttape.api.PageContextActionContributor() {
 			@Override
 			public String actionId() {
-				return "atlas_topdown_map";
+				return "atlas_cartographer_table";
 			}
 
 			@Override
 			public String labelTranslationKey() {
-				return "journal_atlas.menu.add_topdown_map";
+				return "journal_atlas.menu.cartographer_table";
 			}
 
 			@Override
@@ -132,9 +174,82 @@ public final class JournalAtlasAddon implements MeltTapeAddon {
 
 			@Override
 			public void execute(AlbumSessionController controller, int pageIndex, double pageX, double pageY) {
-				AtlasSurfaceScanner.captureAndPlaceTopDownMap(controller, pageIndex, pageX, pageY);
+				Minecraft mc = Minecraft.getInstance();
+				if (mc != null) {
+					mc.setScreenAndShow(new AtlasCartographerScreen(
+							mc.gui.screen(), controller, pageIndex, pageX, pageY, false));
+				}
 			}
 		});
+
+		registrar.registerPageContextAction(new com.melttape.api.PageContextActionContributor() {
+			@Override
+			public String actionId() {
+				return "atlas_inspect_map_pins";
+			}
+
+			@Override
+			public String labelTranslationKey() {
+				return "journal_atlas.menu.inspect_map_pins";
+			}
+
+			@Override
+			public int accentColor() {
+				return 0xFF38BDF8;
+			}
+
+			@Override
+			public boolean isAvailable(AlbumSessionController controller, int pageIndex) {
+				Minecraft mc = Minecraft.getInstance();
+				return controller != null
+						&& mc != null
+						&& mc.level != null
+						&& mc.player != null
+						&& AtlasSurfaceScanner.findTargetAtlasMapWidget(controller, pageIndex).isPresent();
+			}
+
+			@Override
+			public void execute(AlbumSessionController controller, int pageIndex, double pageX, double pageY) {
+				Minecraft mc = Minecraft.getInstance();
+				if (mc != null) {
+					mc.setScreenAndShow(new AtlasCartographerScreen(
+							mc.gui.screen(), controller, pageIndex, pageX, pageY, true));
+				}
+			}
+		});
+
+		registrar.registerStickerPack(new StickerPackDescriptor(
+				"atlas_cartographer",
+				"Atlas Cartographer",
+				"DustGalaxy",
+				List.of(
+						stickerEntry("compass", "Compass"),
+						stickerEntry("mark_x", "Mark X"),
+						stickerEntry("flag", "Waypoint Flag"),
+						stickerEntry("tower", "Watchtower"),
+						stickerEntry("portal", "Nether Portal"),
+						stickerEntry("skull", "Danger Skull"),
+						stickerEntry("chest", "Treasure Chest"),
+						stickerEntry("anchor", "Harbor Anchor"))));
+	}
+
+	private static StickerEntry stickerEntry(String id, String displayName) {
+		return new StickerEntry(
+				id,
+				displayName,
+				"journal_atlas_included:textures/stickers/" + id + ".png",
+				null);
+	}
+
+	private static Integer parseIntOrNull(String raw) {
+		if (raw == null || raw.isBlank()) {
+			return null;
+		}
+		try {
+			return Integer.parseInt(raw.trim());
+		} catch (NumberFormatException ex) {
+			return null;
+		}
 	}
 
 	private static String propOrExtra(CanvasWidget widget, ScrapbookEntryMetadata entry, String key) {

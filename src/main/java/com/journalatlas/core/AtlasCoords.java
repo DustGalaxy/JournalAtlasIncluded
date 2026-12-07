@@ -6,6 +6,9 @@ import java.util.Locale;
  * Pure-Java coordinate, compass bearing, dimension formatting, and query matching helpers for Atlas.
  */
 public final class AtlasCoords {
+	public record DimensionStamp(String text, int accentColor) {
+	}
+
 	private static final String[] CARDINALS = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
 
 	private AtlasCoords() {
@@ -19,6 +22,50 @@ public final class AtlasCoords {
 
 	public static String formatBlockPos(int x, int y, int z) {
 		return x + ", " + y + ", " + z;
+	}
+
+	public static String formatPortalEquivalent(String dimId, int x, int z) {
+		if (dimId == null || dimId.isBlank()) {
+			return "";
+		}
+		String norm = dimId.trim().toLowerCase(Locale.ROOT);
+		if ("minecraft:overworld".equals(norm)) {
+			return "Nether: " + Math.floorDiv(x, 8) + ", " + Math.floorDiv(z, 8);
+		}
+		if ("minecraft:the_nether".equals(norm)) {
+			return "Overworld: " + (x * 8) + ", " + (z * 8);
+		}
+		return "";
+	}
+
+	public static String formatRelativeDistance(int fromX, int fromZ, int toX, int toZ) {
+		long dx = (long) toX - fromX;
+		long dz = (long) toZ - fromZ;
+		double dist = Math.hypot(dx, dz);
+		if (dist < 8.0) {
+			return "Here";
+		}
+		double angleDeg = Math.toDegrees(Math.atan2(dz, dx));
+		// East (+X) is 0 deg, South (+Z) is 90 deg, West (-X) is 180 deg, North (-Z) is -90 deg
+		String[] dirs = {"E", "SE", "S", "SW", "W", "NW", "N", "NE"};
+		int idx = (int) Math.round(((angleDeg % 360.0) + 360.0) % 360.0 / 45.0) % 8;
+		return Math.round(dist) + "m " + dirs[idx];
+	}
+
+	public static DimensionStamp formatDimensionStamp(String dimId, Integer yCoord) {
+		String norm = dimId == null ? "minecraft:overworld" : dimId.trim().toLowerCase(Locale.ROOT);
+		String ySuffix = yCoord != null ? " \u2022 Y=" + yCoord : "";
+		if ("minecraft:overworld".equals(norm) || norm.isEmpty()) {
+			return new DimensionStamp("[ \u2726 OVERWORLD" + ySuffix + " ]", 0xFF22C55E);
+		}
+		if ("minecraft:the_nether".equals(norm)) {
+			return new DimensionStamp("[ \u2756 THE NETHER" + ySuffix + " ]", 0xFFEF4444);
+		}
+		if ("minecraft:the_end".equals(norm)) {
+			return new DimensionStamp("[ \u2727 THE END" + ySuffix + " ]", 0xFFA855F7);
+		}
+		String label = formatDimensionName(dimId).toUpperCase(Locale.ROOT);
+		return new DimensionStamp("[ \u25c8 " + label + ySuffix + " ]", 0xFF38BDF8);
 	}
 
 	public static String formatDimensionName(String rawDim) {

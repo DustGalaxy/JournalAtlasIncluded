@@ -4,9 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.journalatlas.core.AtlasMapOverlay.MemoryPin;
+import com.journalatlas.core.AtlasMapOverlay.OverlayData;
+import com.journalatlas.core.AtlasMapOverlay.PinKind;
+import com.journalatlas.core.AtlasMapOverlay.PoiKind;
+import com.journalatlas.core.AtlasMapOverlay.WorldPoi;
 import com.journalatlas.core.AtlasMapRenderer.SurfaceGrid;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.util.List;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
@@ -36,5 +42,34 @@ final class AtlasMapRendererTest {
 		assertNotNull(img);
 		assertEquals(AtlasMapRenderer.IMAGE_SIZE, img.getWidth());
 		assertEquals(AtlasMapRenderer.IMAGE_SIZE, img.getHeight());
+
+		OverlayData overlay = new OverlayData(
+				List.of(
+						new MemoryPin(24, 24, 100L, PinKind.MEMORY, "Start"),
+						new MemoryPin(88, 72, 200L, PinKind.FAVORITE, "Base")),
+				List.of(
+						new WorldPoi(40, 64, PoiKind.NETHER_PORTAL, 0xA855F7, "Portal"),
+						new WorldPoi(90, 40, PoiKind.BANNER, 0xDC2626, "Outpost")));
+		BufferedImage withOverlay = AtlasMapRenderer.renderImage(
+				new SurfaceGrid(baseRgb, heights, loaded, water), 180.0f, overlay);
+		int diffPixels = 0;
+		for (int y = 0; y < AtlasMapRenderer.IMAGE_SIZE; y++) {
+			for (int x = 0; x < AtlasMapRenderer.IMAGE_SIZE; x++) {
+				if (img.getRGB(x, y) != withOverlay.getRGB(x, y)) {
+					diffPixels++;
+				}
+			}
+		}
+		assertTrue(diffPixels > 40, "Expected memory pins, dashed trail, and POIs to draw distinct pixels");
+
+		for (AtlasMapStyle style : AtlasMapStyle.values()) {
+			BufferedImage styled = AtlasMapRenderer.renderImage(
+					new SurfaceGrid(baseRgb, heights, loaded, water),
+					90.0f,
+					overlay,
+					new AtlasMapOptions(128, style, true, true, true, true, true, "Test", "Sub"));
+			assertEquals(AtlasMapRenderer.IMAGE_SIZE, styled.getWidth());
+			assertEquals(AtlasMapRenderer.IMAGE_SIZE, styled.getHeight());
+		}
 	}
 }

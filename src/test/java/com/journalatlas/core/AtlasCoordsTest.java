@@ -28,4 +28,23 @@ final class AtlasCoordsTest {
 		assertTrue(AtlasCoords.matchesTimelineQuery("minecraft:the_nether", "-120", "450", "NW", "nw"));
 		assertFalse(AtlasCoords.matchesTimelineQuery("minecraft:overworld", "10", "20", "S", "@end"));
 	}
+
+	@Test
+	void convertsPortalCoordinatesAndRelativeDistance() {
+		assertEquals("Nether: 10, -20", AtlasCoords.formatPortalEquivalent("minecraft:overworld", 80, -160));
+		assertEquals("Overworld: 80, -160", AtlasCoords.formatPortalEquivalent("minecraft:the_nether", 10, -20));
+		assertEquals("", AtlasCoords.formatPortalEquivalent("minecraft:the_end", 10, 10));
+
+		assertEquals("Here", AtlasCoords.formatRelativeDistance(100, 100, 103, 104));
+		assertEquals("100m E", AtlasCoords.formatRelativeDistance(0, 0, 100, 0));
+		assertEquals("141m NE", AtlasCoords.formatRelativeDistance(0, 100, 100, 0));
+	}
+
+	@Test
+	void formatsDimensionPostalStamps() {
+		assertTrue(AtlasCoords.formatDimensionStamp("minecraft:overworld", 64).text().contains("OVERWORLD"));
+		assertTrue(AtlasCoords.formatDimensionStamp("minecraft:overworld", 64).text().contains("Y=64"));
+		assertTrue(AtlasCoords.formatDimensionStamp("minecraft:the_nether", null).text().contains("THE NETHER"));
+		assertEquals(0xFFA855F7, AtlasCoords.formatDimensionStamp("minecraft:the_end", 42).accentColor());
+	}
 }

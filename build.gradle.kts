@@ -26,7 +26,10 @@ dependencies {
     minecraft("com.mojang:minecraft:$mcVersion")
     implementation("net.fabricmc:fabric-loader:$loaderVersion")
     implementation("net.fabricmc.fabric-api:fabric-api:$fabricVersion")
-    implementation(files("../MeltTape/versions/26.3/build/libs/journal_included-1.1.0+26.3.jar"))
+    implementation(fileTree("../MeltTape/versions/26.3/build/libs") {
+        include("journal_included-*+26.3.jar")
+        exclude("*-sources.jar")
+    })
 
     testImplementation("net.fabricmc:fabric-loader-junit:$loaderVersion")
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.0")
@@ -66,4 +69,33 @@ tasks.jar {
     from("LICENSE") {
         rename { "${it}_$archivesBaseName" }
     }
+}
+
+val exportModJar = tasks.register("exportModJar") {
+    onlyIf { System.getenv("CI") == null && rootProject.projectDir.parentFile?.name == "mine-mods" }
+    mustRunAfter("jar")
+    doLast {
+        val jarFile = tasks.jar.get().archiveFile.get().asFile
+        if (!jarFile.exists()) {
+            return@doLast
+        }
+        val distDir = rootProject.projectDir.parentFile.resolve("dist").resolve(mcVersion)
+        distDir.mkdirs()
+        distDir.listFiles { f -> f.isFile && f.name.startsWith("$archivesBaseName-") && f.name.endsWith(".jar") }
+            ?.forEach { old -> if (old.name != jarFile.name) old.delete() }
+        try {
+            jarFile.copyTo(distDir.resolve(jarFile.name), overwrite = true)
+            logger.lifecycle("Exported ${jarFile.name} -> ${distDir.absolutePath}")
+        } catch (ex: java.io.IOException) {
+            logger.warn("Could not export ${jarFile.name} to ${distDir.absolutePath}: ${ex.message}")
+        }
+    }
+}
+
+tasks.named("build") {
+    finalizedBy(exportModJar)
+}
+
+tasks.named("test") {
+    finalizedBy(exportModJar)
 }
